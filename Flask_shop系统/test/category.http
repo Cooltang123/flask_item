@@ -1,0 +1,15 @@
+### 添加商品分类
+POST http://127.0.0.1:5000/categories/
+Content-Type: application/json
+
+{
+    "name":"iphone17Pro",
+    "pid":28,
+    "level":3
+}
+
+### 获取商品分类
+GET http://127.0.0.1:5000/categories/?level=3
+
+### 根据level获取分类分组信息
+GET http://127.0.0.1:5000/cate_group/

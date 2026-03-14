@@ -1,0 +1,1 @@
+insert into t_roles (name,`desc`) VALUES('管理员','这个一个普通的管理员')

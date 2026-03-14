@@ -1,0 +1,35 @@
+### 获取角色列表
+GET http://127.0.0.1:5000/roles/
+
+### 添加角色
+POST http://127.0.0.1:5000/roles/
+Content-Type: application/json
+
+{
+    "name":"星耀管理员",
+    "desc":"星耀管理员是管理中的svip"
+}
+
+### 删除角色
+DELETE http://127.0.0.1:5000/role/2/
+
+### 修改角色
+PUT http://127.0.0.1:5000/role/3/
+Content-Type: application/json
+
+{
+    "name":"星耀管理员",
+    "desc":"星耀管理员是管理中的vip"
+}
+
+### 根据指定的角色删除权限
+GET http://127.0.0.1:5000/role/1/1/
+
+
+### 分配权限
+POST http://127.0.0.1:5000/role/3/
+Content-Type: application/json
+
+{
+    "mids":"2,21,3,31"
+}

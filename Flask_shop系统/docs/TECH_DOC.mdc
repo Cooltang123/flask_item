@@ -1,0 +1,147 @@
+**项目概述**
+
+这是一个基于 Flask 的电商管理后台（接口与管理功能），代码位置为仓库根目录，应用包为 `flask_shop`。
+
+**技术栈**
+
+- **后端框架**: Flask + Flask-RESTful
+- **ORM / 迁移**: SQLAlchemy + Flask-Migrate
+- **数据库**: MySQL（配置见 `flask_shop/config.py`）
+- **鉴权/工具**: 自制 token 工具位于 `flask_shop/utils/token.py`
+
+**目录结构（关键）**
+
+- `manager.py` — 启动脚本与迁移命令说明
+- `flask_shop/` — 应用包
+  - `__init__.py` — 应用工厂与蓝图注册
+  - `config.py` — 配置类
+  - `models.py` — 数据模型定义
+  - `user/`, `product/`, `category/`, `order/`, `role/`, `menu/` — 功能模块及其 `views.py`
+- `migrations/` — Alembic 迁移文件
+
+（查看文件： [flask_shop/__init__.py](flask_shop/__init__.py) ， [flask_shop/config.py](flask_shop/config.py) ， [flask_shop/models.py](flask_shop/models.py) ）
+
+**应用初始化与运行**
+
+- 在开发环境下创建 app：`create_app('develop')`（见 `flask_shop/__init__.py`）
+- 启动（manager 中已有说明）：
+
+```powershell
+$env:FLASK_APP="manager"
+# 激活虚拟环境后运行
+python .\manager.py runserve
+```
+
+**配置说明**
+
+- 主要配置在 `flask_shop/config.py`：
+  - `SQLALCHEMY_DATABASE_URI` — 数据库连接串
+  - `UPLOAD_FOLDER`、`ALLOWED_EXTENSIONS` — 文件上传设置
+  - `JWT_EXPIRATION_DELTA` — token 过期策略
+
+（查看文件： [flask_shop/config.py](flask_shop/config.py) ）
+
+**数据库模型概要**
+
+- `User` (`t_user`): 用户表，包含 `name`、`pwd`、`nick_name`、`phone`、`email`、`role_id`。
+- `Role` (`t_roles`)：角色表，和 `Menu` 通过中间表 `t_roles_menus` 建立多对多。
+- `Menu` (`t_menus`)：前端菜单/权限树，支持父子结构。
+- `Category`, `Attribute`：商品分类与分类属性（static/dynamic）。
+- `Product`、`Picture`、`ProductAttr`：商品及其图片与属性。
+- `Order`、`OrderDetail`、`Express`：订单相关表。
+
+（详见模型： [flask_shop/models.py](flask_shop/models.py) ）
+
+**主要 API 列表（摘要）**
+
+说明：项目使用 Flask-RESTful 的 `Resource` 注册接口，并通过蓝图分组。下为主要路由与方法（根据各模块 `views.py` 摘要）：
+
+- 用户（`user`）
+  - `POST /login/` — 登录，接收 JSON `{name,pwd}` 返回 `token`
+  - `GET /users/` — 列表，支持 `pnum`、`psize`、`name` 查询
+  - `POST /users/` — 注册，接收 `name,pwd,real_pwd,phone,email,nick_name,role_id`
+  - `GET/PUT/DELETE /user/<id>/` — 单个用户的查询/修改/删除
+  - `GET /rest_pwd/<id>/` — 重置密码为 `123456`
+
+- 商品（`product`）
+  - `POST /products/` — 新增商品，接收商品基本字段及 `pics`、`attr_static`、`attr_dynamic`
+  - `GET /products/` — 列表，支持 `name` 模糊查询
+  - `DELETE /product/<id>/` — 删除商品（同时删除图片与属性）
+  - `POST /upload_img/` — 文件上传（表单文件字段 `file`），保存至 `UPLOAD_FOLDER`，返回相对路径/URL
+
+- 分类与属性（`category` / `attribute`）
+  - `GET /categories/` — 获取分类树，支持 `level`、分页 `pnum`/`psize`
+  - `POST /categories/` — 新增分类（`name, level, pid`）
+  - `GET /attributes/` — 根据 `cid` 与 `_type`（`static`/`dynamic`）查询属性
+  - `POST /attributes/` — 新增属性（`name,val,_type,cid`）
+  - `GET/PUT/DELETE /attribute/<id>/` — 单条属性的查改删
+  - `GET /cate_group/` — 分类层级统计（用于柱状/图表展示）
+
+- 菜单（`menu`）
+  - `GET /menus/` — 获取菜单，`type_` 参数：`tree` 或 列表形式
+
+- 角色（`role`）
+  - `GET /roles/` — 列表
+  - `POST /roles/` — 新增（`name, desc`）
+  - `PUT/DELETE /role/<id>/` — 修改/删除角色
+  - `POST /role/<rid>/` — 为角色分配菜单权限，body: `mids`（逗号分割）
+  - `GET /role/<rid>/<mid>/` — 删除某角色的某菜单权限（路由为 GET）
+
+- 订单（`order`）
+  - `GET /orders/` — 列表（支持按 `name` 查询）
+  - `GET /order/<id>/` — 获取订单详情
+  - `GET /expresses/<id>/` — 查询物流信息（按订单 id）
+
+（接口文件参见各模块：如 [flask_shop/product/views.py](flask_shop/product/views.py) 、 [flask_shop/user/views.py](flask_shop/user/views.py) 等）
+
+**鉴权、认证**
+
+- 项目在 `flask_shop/utils/token.py` 中实现了 `generate_token`、`verify_token` 和 `login_required` 装饰器，部分路由示例使用了 `login_required`。（查看 `utils/token.py`）
+
+**文件上传**
+
+- 上传通过 `product` 模块的 `upload_img` 接口实现，保存路径基于 `UPLOAD_FOLDER`。允许的后缀由 `ALLOWED_EXTENSIONS` 控制。
+
+**数据库迁移**
+
+- 使用 `Flask-Migrate`（Alembic）：
+
+```powershell
+# 仅第一次运行
+flask db init
+# 生成迁移文件
+flask db migrate
+# 执行迁移
+flask db upgrade
+```
+
+（迁移配置和历史位于 `migrations/`）
+
+**本地运行（快速步骤）**
+
+```powershell
+# 1. 激活虚拟环境
+# 2. 设置环境变量
+$env:FLASK_APP="manager"
+# 3. 运行
+python .\manager.py runserve
+```
+
+**测试**
+
+- 项目中存在 `test/` 下的 `.http` 文件用于接口测试（可用 REST 客户端直接调用）。
+
+**部署建议**
+
+- 生产配置使用 `ProductioConfig`（`flask_shop/config.py`），请替换数据库账号/密码、SECRET_KEY，并确保 `DEBUG=False`。
+- 推荐使用 Gunicorn 或 uWSGI + Nginx 做前置代理与静态文件服务；并把 `UPLOAD_FOLDER` 指向持久化存储目录。
+
+**常见注意事项**
+
+- `SECRET_KEY` 当前使用 `os.urandom(16)`，生产环境请改为固定且安全的密钥。
+- `manager.py` 中 `app.run()` 仅用于开发调试，生产请用 WSGI 服务器。
+- 文件名后缀判断存在小写检查风险（`allowed_img`），上传前可做更严格验证与 antivirus 检查。
+
+**下一步**
+
+- 如需我把文档转为 HTML 或生成更多接口示例（含请求/响应样例），我可以基于此草稿继续完善。
